@@ -382,7 +382,7 @@ $('pload').onclick=()=>{const a=store()[$('psel').value];a?set(a):toast('Choose 
 $('pdel').onclick=()=>{const a=store(),n=$('psel').value;if(a[n]){delete a[n];wr(a);lists();toast('Deleted')}};
 // wiring
 
-ALL.forEach(c=>{const e=$(c[0]);e.addEventListener('input',()=>{labels();render()});e.addEventListener('change',()=>{if((e.type==='select-one'||e.type==='checkbox')&&c[0]!=='ramp')xf();if(c[0]==='ramp')optionTransition(e,e.dataset.previousLabel||e.selectedOptions[0].textContent,e.selectedOptions[0].textContent);if(c[0]==='ramp')e.dataset.previousLabel=e.selectedOptions[0].textContent;labels();push();render()})});$('ramp').dataset.previousLabel=$('ramp').selectedOptions[0].textContent;
+ALL.forEach(c=>{const e=$(c[0]);e.addEventListener('input',()=>{labels();render()});e.addEventListener('change',()=>{if(e.type==='select-one'||e.type==='checkbox')xf();labels();push();render()})});
 const brushSizeInput=$('brushSize'),brushSizer=$('brushSizer'),brushSizerV=$('brushSizerV');brushSizer.value=brushSizeInput.value;brushSizerV.textContent=brushSizeInput.value+'%';brushSizer.addEventListener('input',()=>{brushSizeInput.value=brushSizer.value;brushSizerV.textContent=brushSizer.value+'%';fill(brushSizer);labels();render()});brushSizeInput.addEventListener('input',()=>{brushSizer.value=brushSizeInput.value;brushSizerV.textContent=brushSizeInput.value+'%';fill(brushSizer)});brushSizer.addEventListener('change',()=>{push()});
 $('pick').onclick=()=>$('file').click();$('file').onchange=e=>load(e.target.files[0]);
 const dz=$('drop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('drag')};dz.ondragleave=()=>dz.classList.remove('drag');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('drag');load(e.dataTransfer.files[0])};
