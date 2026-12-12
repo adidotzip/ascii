@@ -445,7 +445,7 @@ wrap.addEventListener('pointerdown',e=>{wrap.setPointerCapture(e.pointerId);
  else if(S.tool==='pixel'){const[x,y]=norm(e),er=e.altKey;ptr={t:'pixel',er,x,y};pixelStroke(x,y,x,y,er)}
  else{const er=S.tool==='erase'||e.altKey;ptr={t:'paint',er};dab(e,er)}});
 wrap.addEventListener('pointermove',e=>{
- if(S.tool!=='pan'){const r=out.getBoundingClientRect(),d=Math.max(8,$('brushSize').value/100*r.width),R=$('ring');R.style.width=R.style.height=d+'px';R.style.left=e.clientX+'px';R.style.top=e.clientY+'px';R.classList.remove('hide')}
+ if(S.tool!=='pan'){const r=out.getBoundingClientRect(),d=S.tool==='pixel'?Math.max(4,+$('pixelSize').value/512*r.width):Math.max(8,$('brushSize').value/100*r.width),R=$('ring');R.style.width=R.style.height=d+'px';R.style.left=e.clientX+'px';R.style.top=e.clientY+'px';R.classList.remove('hide')}
  if(!ptr)return;if(ptr.t==='pan'){S.px=e.clientX-ptr.x;S.py=e.clientY-ptr.y;view()}else if(ptr.t==='spot'){const[x,y]=norm(e);S.spot={x,y};render()}else if(ptr.t==='pixel'){const[x,y]=norm(e);pixelStroke(ptr.x,ptr.y,x,y,ptr.er);ptr.x=x;ptr.y=y}else dab(e,ptr.er)});
 wrap.addEventListener('pointerleave',()=>$('ring').classList.add('hide'));
 wrap.addEventListener('pointerup',()=>{ptr=null;wrap.style.transition=''});wrap.addEventListener('pointercancel',()=>{ptr=null;wrap.style.transition=''});
@@ -460,7 +460,7 @@ addEventListener('keydown',e=>{const m=e.metaKey||e.ctrlKey,k=e.key.toLowerCase(
  }
  if(editable)return;
  if(e.code==='Space'){e.preventDefault();S.playing&&S.tg!==0?pause():play()}else if(k==='f')fit();else if(k==='+'||k==='=')zoomBy(1.25);else if(k==='-')zoomBy(.8);
- else if(k==='v')tool('pan');else if(k==='b')tool('paint');else if(k==='e')tool('erase')});
+ else if(k==='v')tool('pan');else if(k==='b')tool('paint');else if(k==='e')tool('erase');else if(k==='p')tool('pixel');else if(k==='x'&&S.tool==='pixel')$('pixelMirror').click()});
 addEventListener('resize',fit);
 document.addEventListener('fullscreenchange',()=>{$('fs').innerHTML=icon(document.fullscreenElement?'exit':'full')});document.fonts&&document.fonts.load('600 18px Allo').then(()=>render());
 lists();labels();restoreProject().then(restored=>{if(!restored)demoImg();else toast('Project restored from this browser')});updateExportLabel();push();tool('pan');requestAnimationFrame(fit);
