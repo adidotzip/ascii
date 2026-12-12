@@ -425,7 +425,7 @@ wrap.addEventListener('pointermove',e=>{
 wrap.addEventListener('pointerleave',()=>$('ring').classList.add('hide'));
 wrap.addEventListener('pointerup',()=>{ptr=null;wrap.style.transition=''});wrap.addEventListener('pointercancel',()=>{ptr=null;wrap.style.transition=''});
 stage.addEventListener('wheel',e=>{e.preventDefault();zoomBy(e.deltaY<0?1.1:.91,e.clientX,e.clientY)},{passive:false});
-addEventListener('keydown',e=>{const m=e.metaKey||e.ctrlKey,k=e.key.toLowerCase(),a=document.activeElement,tag=a?.tagName||'',editable=/INPUT|SELECT|TEXTAREA/.test(tag)||a?.isContentEditable;
+addEventListener('keydown',e=>{const m=e.metaKey||e.ctrlKey,k=e.key.toLowerCase(),a=document.activeElement,tag=a?.tagName||'',editable=a?.isContentEditable||tag==='TEXTAREA'||(tag==='INPUT'&&!['range','color','checkbox','radio','file','button','submit'].includes(a.type));
  if(m){
   if(k==='z'&&!editable){e.preventDefault();jump(e.shiftKey?1:-1);return}
   if((k==='y')&&!editable){e.preventDefault();jump(1);return}
