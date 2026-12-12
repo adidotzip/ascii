@@ -90,6 +90,7 @@ details[open] summary .chev{transform:rotate(180deg)}
 .presets button{border-radius:16px}
 .pill button.on{background:var(--acc)}
 .pill .bar{width:1px;height:18px;background:var(--line);margin:0 3px}
+.tool-size{display:flex;align-items:center;gap:7px;padding:0 8px 0 3px;min-width:150px}.tool-size small{font-size:11px;color:var(--mute)}.tool-size input{width:88px;min-width:70px;height:4px}.tool-size b{font:11px ui-monospace,monospace;color:var(--text);min-width:28px;text-align:right}
 #tools{top:12px;left:50%;transform:translateX(-50%)}
 #zoom{right:12px;bottom:12px}
 #tl{left:12px;bottom:12px;width:min(420px,calc(100% - 200px));gap:8px;padding:5px 12px 5px 5px}
@@ -163,6 +164,7 @@ details[open]::details-content{block-size:auto}
   <button class="sq" id="peek" data-i="eye" title="Hold to see original"></button>
   <button class="sq" id="compare" data-i="split" title="Before / after"></button>
   <button class="sq" id="clearPaint" data-i="trash" title="Clear painted region"></button>
+  <span class="tool-size hide" id="toolSize"><small>Size</small><input id="brushSizer" type="range" min="3" max="80" step="1" value="22" aria-label="Brush and eraser size"><b id="brushSizerV">22%</b></span>
  </div>
  <div id="stage"><div id="wrap"><canvas id="out" width="960" height="540"></canvas><canvas id="ghost"></canvas></div></div>
  <input id="cmp" class="hide" type="range" min="0" max="100" value="50">
@@ -280,7 +282,7 @@ function art(t){const w=PHOTO.naturalWidth||1125,h=PHOTO.naturalHeight||750;if(s
 function reset(kind,label){stop();cut();S.kind=kind;$('info').textContent=label;$('tl').classList.toggle('hide',!(kind==='video'||kind==='demo-video'))}
 const cut=()=>{if(S.stream){S.stream.getTracks().forEach(t=>t.stop());S.stream=null;$('webcam').lastChild.textContent='Webcam'}};
 function demoImg(){reset('demo','Sample art · 1125 × 750');art(S.t=.6);fit();phOk?intro():render()}
-function demoVid(){reset('demo-video','Sample loop · 1125 × 750');S.t=0;$('dur').textContent='∞';play();fit()}
+function demoVid(){reset('demo-video','Sample loop · 1125 × 750');S.t=0;$('dur').textContent='∞';art(S.t);render();fit();play()}
 function load(f){if(!f)return;reset('image',f.name);if(S.url)URL.revokeObjectURL(S.url);S.url=URL.createObjectURL(f);
  if(f.type.startsWith('video/')){S.kind='video';$('tl').classList.remove('hide');vid.src=S.url;vid.loop=true;
   vid.onloadedmetadata=()=>{const w=Math.min(1280,vid.videoWidth);src.width=w;src.height=Math.round(w*vid.videoHeight/vid.videoWidth);$('dur').textContent=fmt(vid.duration);$('info').textContent=`${f.name} · ${vid.videoWidth} × ${vid.videoHeight}`;play();fit()};
@@ -384,6 +386,7 @@ $('pdel').onclick=()=>{const a=store(),n=$('psel').value;if(a[n]){delete a[n];wr
 // wiring
 const rampSelect=$('ramp'),rampWrap=document.createElement('span'),rampOverlay=document.createElement('span');rampWrap.className='ramp-text-wrap';rampOverlay.className='ramp-text-overlay';rampOverlay.setAttribute('aria-hidden','true');rampSelect.parentNode.insertBefore(rampWrap,rampSelect);rampWrap.append(rampSelect,rampOverlay);
 ALL.forEach(c=>{const e=$(c[0]);e.addEventListener('input',()=>{labels();render()});e.addEventListener('change',()=>{if((e.type==='select-one'||e.type==='checkbox')&&c[0]!=='ramp')xf();if(c[0]==='ramp')optionTransition(e,e.dataset.previousLabel||e.selectedOptions[0].textContent,e.selectedOptions[0].textContent);if(c[0]==='ramp')e.dataset.previousLabel=e.selectedOptions[0].textContent;labels();push();render()})});$('ramp').dataset.previousLabel=$('ramp').selectedOptions[0].textContent;
+const brushSizeInput=$('brushSize'),brushSizer=$('brushSizer'),brushSizerV=$('brushSizerV');brushSizer.value=brushSizeInput.value;brushSizerV.textContent=brushSizeInput.value+'%';brushSizer.addEventListener('input',()=>{brushSizeInput.value=brushSizer.value;brushSizerV.textContent=brushSizer.value+'%';fill(brushSizer);labels();render()});brushSizeInput.addEventListener('input',()=>{brushSizer.value=brushSizeInput.value;brushSizerV.textContent=brushSizeInput.value+'%';fill(brushSizer)});brushSizer.addEventListener('change',()=>{push()});
 $('pick').onclick=()=>$('file').click();$('file').onchange=e=>load(e.target.files[0]);
 const dz=$('drop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('drag')};dz.ondragleave=()=>dz.classList.remove('drag');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('drag');load(e.dataTransfer.files[0])};
 stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
@@ -392,7 +395,7 @@ $('demoImg').onclick=demoImg;$('demoVid').onclick=demoVid;$('webcam').onclick=we
 $('undo').onclick=()=>jump(-1);$('redo').onclick=()=>jump(1);$('reset').onclick=()=>{set(DEF);toast('Settings reset')};
 $('copyTop').onclick=copy;$('pngTop').onclick=$('bPng').onclick=png;$('bSvg').onclick=svg;$('bTxt').onclick=()=>{dl(new Blob([text()],{type:'text/plain'}),'adis-ascii.txt');toast('Exported text')};$('bHtml').onclick=html;
 $('rec').onclick=rec;$('stopRec').onclick=()=>{S.rec&&S.rec.state!=='inactive'&&S.rec.stop()};
-function tool(t){S.tool=t;document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+function tool(t){S.tool=t;document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('toolSize').classList.toggle('hide',t==='pan');
  if((t==='paint'||t==='erase')&&$('maskMode').value!=='brush'){$('maskMode').value='brush';push();toast('Region set to painted strokes');render()}
  wrap.style.cursor=t==='pan'?'grab':'none';if(t==='pan')$('ring').classList.add('hide')}
 document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>tool(b.dataset.t));
