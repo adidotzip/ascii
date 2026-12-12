@@ -62,11 +62,9 @@ details[open] summary .chev{transform:rotate(180deg)}
 .fld{margin:4px 0 10px}
 .fld>label{display:flex;justify-content:space-between;color:var(--mute);font-size:12px;margin-bottom:5px}
 .fld>label b{font-weight:500;color:var(--text);font-variant-numeric:tabular-nums}
-.ramp-text-wrap{position:relative;display:block;width:100%}
-.ramp-text-wrap.scrambling #ramp{color:transparent}
-.ramp-text-overlay{position:absolute;inset:0;display:flex;align-items:center;padding:0 34px 0 12px;overflow:hidden;pointer-events:none;color:var(--text);font:inherit;white-space:pre}
-.ramp-text-overlay span{display:inline-block;animation:ramp-glyph-in .18s cubic-bezier(.2,.8,.2,1) both}
-@keyframes ramp-glyph-in{from{opacity:.15;filter:blur(2px);transform:translateY(3px)}to{opacity:1;filter:blur(0);transform:translateY(0)}}
+#ghost{clip-path:inset(0);will-change:clip-path,opacity}
+#rampSweep{position:absolute;z-index:2;top:0;bottom:0;left:0;width:18px;opacity:0;pointer-events:none;transform:translateX(-50%);background:linear-gradient(90deg,transparent,rgba(0,235,190,.24) 35%,rgba(0,174,255,.42) 65%,transparent);filter:blur(5px);mix-blend-mode:screen}
+#rampSweep.active{opacity:1}
 .tg{display:flex;align-items:center;justify-content:space-between;margin:2px 0 10px;color:var(--text)}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
 .cols label{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--mute);font-size:12px}
@@ -166,7 +164,7 @@ details[open]::details-content{block-size:auto}
   <button class="sq" id="clearPaint" data-i="trash" title="Clear painted region"></button>
   <span class="tool-size hide" id="toolSize"><small>Size</small><input id="brushSizer" type="range" min="3" max="80" step="1" value="22" aria-label="Brush and eraser size"><b id="brushSizerV">22%</b></span>
  </div>
- <div id="stage"><div id="wrap"><canvas id="out" width="960" height="540"></canvas><canvas id="ghost"></canvas></div></div>
+ <div id="stage"><div id="wrap"><canvas id="out" width="960" height="540"></canvas><canvas id="ghost"></canvas><div id="rampSweep"></div></div></div>
  <input id="cmp" class="hide" type="range" min="0" max="100" value="50">
  <div class="pill hide" id="tl"><button class="sq" id="play" data-i="pause"></button><small id="ct">00:00</small><input type="range" id="seek" min="0" max="1000" value="0"><small id="dur">00:00</small></div>
  <div class="pill" id="zoom">
@@ -268,8 +266,9 @@ function set(o,skip){xf();ALL.forEach(c=>{const e=$(c[0]),v=o[c[0]];if(v===undef
 function push(){const s=JSON.stringify(get());if(S.hist[S.hi]===s)return;S.hist=S.hist.slice(0,S.hi+1);S.hist.push(s);if(S.hist.length>60)S.hist.shift();S.hi=S.hist.length-1;hb()}
 const hb=()=>{$('undo').disabled=S.hi<=0;$('redo').disabled=S.hi>=S.hist.length-1};
 const jump=d=>{const n=S.hi+d;if(n<0||n>=S.hist.length)return;S.hi=n;set(JSON.parse(S.hist[n]),1);hb()};
-const gh=$('ghost');function xf(){if(!out.width||matchMedia('(prefers-reduced-motion:reduce)').matches)return;gh.width=out.width;gh.height=out.height;gh.getContext('2d').drawImage(out,0,0);gh.style.transition='none';gh.style.opacity=1;requestAnimationFrame(()=>requestAnimationFrame(()=>{gh.style.transition='opacity .4s ease';gh.style.opacity=0}))}
-let optionFxTimer=0;function optionTransition(select,from,to){if(!select||matchMedia('(prefers-reduced-motion:reduce)').matches)return;clearInterval(optionFxTimer);const wrap=select.parentElement,overlay=wrap.querySelector('.ramp-text-overlay');if(!overlay)return;const glyphs='*#&%@()!?/\\\\+=<>[]{}';const chars=Array.from(to);const count=Math.max(chars.length,Array.from(from).length);let frame=0;wrap.classList.add('scrambling');overlay.replaceChildren();const paint=()=>{overlay.replaceChildren();for(let i=0;i<count;i++){const span=document.createElement('span');const resolved=i<Math.max(0,frame-2);span.textContent=resolved?(chars[i]||' '):glyphs[Math.random()*glyphs.length|0];overlay.appendChild(span)}};paint();optionFxTimer=setInterval(()=>{frame++;paint();if(frame>=count+3){clearInterval(optionFxTimer);overlay.replaceChildren();wrap.classList.remove('scrambling')}},55)}
+const gh=$('ghost'),rampSweep=$('rampSweep');let sweepFrame=0;function captureGhost(){if(!out.width||!out.height)return false;gh.width=out.width;gh.height=out.height;gh.getContext('2d').drawImage(out,0,0);gh.style.opacity=1;gh.style.clipPath='inset(0 0 0 0)';return true}
+function xf(){if(!captureGhost()||matchMedia('(prefers-reduced-motion:reduce)').matches)return;gh.style.transition='opacity .4s ease';requestAnimationFrame(()=>{gh.style.opacity=0})}
+function rampTransition(){if(!captureGhost()||matchMedia('(prefers-reduced-motion:reduce)').matches){gh.style.opacity=0;return}cancelAnimationFrame(sweepFrame);const start=performance.now(),duration=720;rampSweep.classList.add('active');const step=now=>{const p=Math.min(1,(now-start)/duration),e=1-Math.pow(1-p,3);gh.style.clipPath='inset(0 0 0 '+(e*100)+'%)';rampSweep.style.left=(e*100)+'%';if(p<1)sweepFrame=requestAnimationFrame(step);else{gh.style.opacity=0;gh.style.clipPath='inset(0)';rampSweep.classList.remove('active')}};sweepFrame=requestAnimationFrame(step)}
  function toast(m){const t=$('toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toast.k);toast.k=setTimeout(()=>t.classList.add('hide'),2000)}
 const fmt=t=>isFinite(t)?String(t/60|0).padStart(2,'0')+':'+String(t%60|0).padStart(2,'0'):'00:00';
 // view
@@ -384,8 +383,8 @@ $('psave').onclick=()=>{const n=$('pname').value.trim();if(!n)return toast('Give
 $('pload').onclick=()=>{const a=store()[$('psel').value];a?set(a):toast('Choose a saved look')};
 $('pdel').onclick=()=>{const a=store(),n=$('psel').value;if(a[n]){delete a[n];wr(a);lists();toast('Deleted')}};
 // wiring
-const rampSelect=$('ramp'),rampWrap=document.createElement('span'),rampOverlay=document.createElement('span');rampWrap.className='ramp-text-wrap';rampOverlay.className='ramp-text-overlay';rampOverlay.setAttribute('aria-hidden','true');rampSelect.parentNode.insertBefore(rampWrap,rampSelect);rampWrap.append(rampSelect,rampOverlay);
-ALL.forEach(c=>{const e=$(c[0]);e.addEventListener('input',()=>{labels();render()});e.addEventListener('change',()=>{if((e.type==='select-one'||e.type==='checkbox')&&c[0]!=='ramp')xf();if(c[0]==='ramp')optionTransition(e,e.dataset.previousLabel||e.selectedOptions[0].textContent,e.selectedOptions[0].textContent);if(c[0]==='ramp')e.dataset.previousLabel=e.selectedOptions[0].textContent;labels();push();render()})});$('ramp').dataset.previousLabel=$('ramp').selectedOptions[0].textContent;
+
+ALL.forEach(c=>{const e=$(c[0]);e.addEventListener('input',()=>{labels();render()});e.addEventListener('change',()=>{if((e.type==='select-one'||e.type==='checkbox')&&c[0]!=='ramp')xf();const rampChanged=c[0]==='ramp';if(rampChanged)rampTransition();labels();push();render()})});$('ramp').dataset.previousLabel=$('ramp').selectedOptions[0].textContent;
 const brushSizeInput=$('brushSize'),brushSizer=$('brushSizer'),brushSizerV=$('brushSizerV');brushSizer.value=brushSizeInput.value;brushSizerV.textContent=brushSizeInput.value+'%';brushSizer.addEventListener('input',()=>{brushSizeInput.value=brushSizer.value;brushSizerV.textContent=brushSizer.value+'%';fill(brushSizer);labels();render()});brushSizeInput.addEventListener('input',()=>{brushSizer.value=brushSizeInput.value;brushSizerV.textContent=brushSizeInput.value+'%';fill(brushSizer)});brushSizer.addEventListener('change',()=>{push()});
 $('pick').onclick=()=>$('file').click();$('file').onchange=e=>load(e.target.files[0]);
 const dz=$('drop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('drag')};dz.ondragleave=()=>dz.classList.remove('drag');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('drag');load(e.dataTransfer.files[0])};
