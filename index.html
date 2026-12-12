@@ -159,11 +159,14 @@ details[open]::details-content{block-size:auto}
   <button class="sq on" data-t="pan" data-i="hand" title="Pan, or move spotlight"></button>
   <button class="sq" data-t="paint" data-i="brush" title="Paint ASCII region"></button>
   <button class="sq" data-t="erase" data-i="eraser" title="Erase ASCII region"></button>
+  <button class="sq" data-t="pixel" data-i="pixel" title="Pixel brush, snap to a pixel grid"></button>
   <span class="bar"></span>
   <button class="sq" id="peek" data-i="eye" title="Hold to see original"></button>
   <button class="sq" id="compare" data-i="split" title="Before / after"></button>
   <button class="sq" id="clearPaint" data-i="trash" title="Clear painted region"></button>
   <span class="tool-size hide" id="toolSize"><small>Size</small><input id="brushSizer" type="range" min="3" max="80" step="1" value="22" aria-label="Brush and eraser size"><b id="brushSizerV">22%</b></span>
+  <span class="tool-size hide" id="pixelControls"><small>Pixel</small><input id="pixelSize" type="range" min="1" max="24" step="1" value="1" aria-label="Pixel brush size"><b id="pixelSizeV">1 px</b></span>
+  <button class="sq hide" id="pixelMirror" title="Mirror pixels across the vertical centre" aria-label="Toggle mirror drawing">↔</button>
  </div>
  <div id="stage"><div id="wrap"><canvas id="out" width="960" height="540"></canvas><canvas id="ghost" aria-hidden="true"></canvas><canvas id="styleGhost" aria-hidden="true"></canvas></div></div>
  <input id="cmp" class="hide" type="range" min="0" max="100" value="50">
@@ -188,7 +191,7 @@ details[open]::details-content{block-size:auto}
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
-const MS={upload:'upload',camera:'photo_camera',image:'image',play:'play_arrow',pause:'pause',undo:'undo',redo:'redo',download:'download',copy:'content_copy',hand:'pan_tool',brush:'brush',eraser:'ink_eraser',fit:'fit_screen',plus:'add',minus:'remove',eye:'visibility',split:'compare',reset:'restart_alt',save:'save',rec:'fiber_manual_record',stop:'stop',full:'fullscreen',exit:'fullscreen_exit',chev:'expand_more',trash:'delete',file:'description',pen:'draw',code:'code',check:'check',spark:'auto_awesome',type:'text_fields',mask:'layers',sun:'blur_on',drop:'palette',wand:'auto_fix_high'};
+const MS={upload:'upload',camera:'photo_camera',image:'image',play:'play_arrow',pause:'pause',undo:'undo',redo:'redo',download:'download',copy:'content_copy',hand:'pan_tool',brush:'brush',pixel:'grid_view',eraser:'ink_eraser',fit:'fit_screen',plus:'add',minus:'remove',eye:'visibility',split:'compare',reset:'restart_alt',save:'save',rec:'fiber_manual_record',stop:'stop',full:'fullscreen',exit:'fullscreen_exit',chev:'expand_more',trash:'delete',file:'description',pen:'draw',code:'code',check:'check',spark:'auto_awesome',type:'text_fields',mask:'layers',sun:'blur_on',drop:'palette',wand:'auto_fix_high'};
 const icon=n=>`<span class="ms">${MS[n]}</span>`;
 const paintIcons=r=>r.querySelectorAll('[data-i]').forEach(e=>{if(!e.dataset.d){e.dataset.d=1;e.insertAdjacentHTML('afterbegin',icon(e.dataset.i))}});
 const RAMPS={standard:' .:-=+*#%@',dense:' .\'`^",:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$',minimal:' .:#',blocks:' ░▒▓█',binary:'01',matrix:' 012345789アイウエオカキクケコサシスセソ',braille:' ⠈⣀⣄⣤⣦⣶⣷⣿',halftone:' ○◔◑◕●',devanagari:' ।ःऽ०१रलवनतमकपयहगबजदसअउएओटडणछझखघषशभधथफऊऋ८९',indic:' ।লவనరతమகபயஹগবজদসঅઉટડણછઝતలవనమకપ'};
@@ -412,6 +415,7 @@ $('pdel').onclick=()=>{const a=store(),n=$('psel').value;if(a[n]){delete a[n];wr
 
 ALL.forEach(c=>{const e=$(c[0]);e.addEventListener('input',()=>{settingsCache=null;if(e.type!=='range')xf();labels();render();scheduleProjectSave()});e.addEventListener('change',()=>{settingsCache=null;if(e.type==='select-one'||e.type==='checkbox')xf();labels();push();render()})});
 const brushSizeInput=$('brushSize'),brushSizer=$('brushSizer'),brushSizerV=$('brushSizerV');brushSizer.value=brushSizeInput.value;brushSizerV.textContent=brushSizeInput.value+'%';brushSizer.addEventListener('input',()=>{settingsCache=null;brushSizeInput.value=brushSizer.value;brushSizerV.textContent=brushSizer.value+'%';fill(brushSizer);labels();render();scheduleProjectSave()});brushSizeInput.addEventListener('input',()=>{settingsCache=null;brushSizer.value=brushSizeInput.value;brushSizerV.textContent=brushSizeInput.value+'%';fill(brushSizer)});brushSizer.addEventListener('change',()=>{push()});
+const pixelSize=$('pixelSize'),pixelSizeV=$('pixelSizeV');pixelSize.addEventListener('input',()=>{pixelSizeV.textContent=pixelSize.value+' px';fill(pixelSize)});pixelSize.addEventListener('change',()=>{push()});$('pixelMirror').onclick=()=>{$('pixelMirror').classList.toggle('on');toast($('pixelMirror').classList.contains('on')?'Mirror drawing on':'Mirror drawing off')};
 $('pick').onclick=()=>$('file').click();$('file').onchange=e=>{load(e.target.files[0]);e.target.value=''};
 const dz=$('drop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('drag')};dz.ondragleave=()=>dz.classList.remove('drag');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('drag');load(e.dataTransfer.files[0])};
 stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
@@ -420,9 +424,9 @@ $('demoImg').onclick=demoImg;$('demoVid').onclick=demoVid;$('webcam').onclick=we
 $('undo').onclick=()=>jump(-1);$('redo').onclick=()=>jump(1);$('reset').onclick=()=>{set(DEF);toast('Settings reset')};
 $('copyTop').onclick=copy;$('pngTop').onclick=()=>{if(S.kind==='video'||S.kind==='demo-video'||S.kind==='cam')exportMp4();else png()};$('bPng').onclick=png;$('bSvg').onclick=svg;$('bTxt').onclick=()=>{dl(new Blob([text()],{type:'text/plain'}),'adis-ascii.txt');toast('Exported text')};$('bHtml').onclick=html;
 $('rec').onclick=rec;$('stopRec').onclick=()=>{S.rec&&S.rec.state!=='inactive'&&S.rec.stop()};
-function tool(t){S.tool=t;document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('toolSize').classList.toggle('hide',t==='pan');
- if((t==='paint'||t==='erase')&&$('maskMode').value!=='brush'){xf();$('maskMode').value='brush';settingsCache=null;push();toast('Region set to painted strokes');render()}
- wrap.style.cursor=t==='pan'?'grab':'none';if(t==='pan')$('ring').classList.add('hide')}
+function tool(t){S.tool=t;document.querySelectorAll('[data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('toolSize').classList.toggle('hide',!(['paint','erase'].includes(t)));$('pixelControls').classList.toggle('hide',t!=='pixel');$('pixelMirror').classList.toggle('hide',t!=='pixel');
+ if((t==='paint'||t==='erase'||t==='pixel')&&$('maskMode').value!=='brush'){xf();$('maskMode').value='brush';settingsCache=null;push();toast('Region set to painted strokes');render()}
+ wrap.style.cursor=t==='pan'?'grab':'none';$('ring').style.borderRadius=t==='pixel'?'2px':'50%';if(t==='pan')$('ring').classList.add('hide')}
 document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>tool(b.dataset.t));
 $('clearPaint').onclick=()=>{xf();px_.clearRect(0,0,512,512);render();toast('Painted region cleared')};
 $('peek').onpointerdown=()=>{S.peek=true;render()};addEventListener('pointerup',()=>{if(S.peek){S.peek=false;render()}});
@@ -434,12 +438,15 @@ $('fit').onclick=fit;$('zl').onclick=()=>{S.zoom=1;S.px=S.py=0;view()};$('zi').o
 $('fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():stage.parentElement.requestFullscreen?.();
 let ptr=null;const norm=e=>{const r=out.getBoundingClientRect();return[Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))]};
 function dab(e,er){const[x,y]=norm(e),r=$('brushSize').value/100*256,g=px_.createRadialGradient(x*512,y*512,r*.2,x*512,y*512,r);g.addColorStop(0,'#fff');g.addColorStop(1,'rgba(255,255,255,0)');px_.save();px_.globalCompositeOperation=er?'destination-out':'source-over';px_.fillStyle=g;px_.beginPath();px_.arc(x*512,y*512,r,0,7);px_.fill();px_.restore();render();scheduleProjectSave()}
+function pixelDab(x,y,er){const size=+$ ('pixelSize').value||1,px=Math.min(511,Math.max(0,Math.floor(x*512/size)*size)),py=Math.min(511,Math.max(0,Math.floor(y*512/size)*size));px_.save();px_.globalCompositeOperation=er?'destination-out':'source-over';px_.fillStyle='#fff';px_.fillRect(px,py,Math.min(size,512-px),Math.min(size,512-py));if($('pixelMirror').classList.contains('on')){const mx=511-px-size+1;px_.fillRect(Math.max(0,mx),py,Math.min(size,512-Math.max(0,mx)),Math.min(size,512-py))}px_.restore()}
+function pixelStroke(x0,y0,x1,y1,er){const dx=x1-x0,dy=y1-y0,steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)*512/(+$ ('pixelSize').value||1)));for(let i=0;i<=steps;i++){const p=i/steps;pixelDab(x0+dx*p,y0+dy*p,er)}render();scheduleProjectSave()}
 wrap.addEventListener('pointerdown',e=>{wrap.setPointerCapture(e.pointerId);
  if(S.tool==='pan'){if($('maskMode').value==='spotlight'||$('blurMode').value==='radial'){const[x,y]=norm(e);S.spot={x,y};ptr={t:'spot'};render()}else ptr={t:'pan',x:e.clientX-S.px,y:e.clientY-S.py};wrap.style.transition='none'}
+ else if(S.tool==='pixel'){const[x,y]=norm(e),er=e.altKey;ptr={t:'pixel',er,x,y};pixelStroke(x,y,x,y,er)}
  else{const er=S.tool==='erase'||e.altKey;ptr={t:'paint',er};dab(e,er)}});
 wrap.addEventListener('pointermove',e=>{
  if(S.tool!=='pan'){const r=out.getBoundingClientRect(),d=Math.max(8,$('brushSize').value/100*r.width),R=$('ring');R.style.width=R.style.height=d+'px';R.style.left=e.clientX+'px';R.style.top=e.clientY+'px';R.classList.remove('hide')}
- if(!ptr)return;if(ptr.t==='pan'){S.px=e.clientX-ptr.x;S.py=e.clientY-ptr.y;view()}else if(ptr.t==='spot'){const[x,y]=norm(e);S.spot={x,y};render()}else dab(e,ptr.er)});
+ if(!ptr)return;if(ptr.t==='pan'){S.px=e.clientX-ptr.x;S.py=e.clientY-ptr.y;view()}else if(ptr.t==='spot'){const[x,y]=norm(e);S.spot={x,y};render()}else if(ptr.t==='pixel'){const[x,y]=norm(e);pixelStroke(ptr.x,ptr.y,x,y,ptr.er);ptr.x=x;ptr.y=y}else dab(e,ptr.er)});
 wrap.addEventListener('pointerleave',()=>$('ring').classList.add('hide'));
 wrap.addEventListener('pointerup',()=>{ptr=null;wrap.style.transition=''});wrap.addEventListener('pointercancel',()=>{ptr=null;wrap.style.transition=''});
 stage.addEventListener('wheel',e=>{e.preventDefault();zoomBy(e.deltaY<0?1.1:.91,e.clientX,e.clientY)},{passive:false});
