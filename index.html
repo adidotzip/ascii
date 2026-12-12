@@ -379,7 +379,7 @@ $('psave').onclick=()=>{const n=$('pname').value.trim();if(!n)return toast('Give
 $('pload').onclick=()=>{const a=store()[$('psel').value];a?set(a):toast('Choose a saved look')};
 $('pdel').onclick=()=>{const a=store(),n=$('psel').value;if(a[n]){delete a[n];wr(a);lists();toast('Deleted')}};
 // wiring
-ALL.forEach(c=>{const e=$(c[0]);e.addEventListener('input',()=>{labels();render()});e.addEventListener('change',()=>{if(e.type==='select-one'||e.type==='checkbox')xf();if(c[0]==='ramp'){const from=e.dataset.previousLabel||e.selectedOptions[0].textContent;const to=e.selectedOptions[0].textContent;optionTransition(e,from,to);e.dataset.previousLabel=to}labels();push();render()})});$('ramp').dataset.previousLabel=$('ramp').selectedOptions[0].textContent;
+ALL.forEach(c=>{const e=$(c[0]);e.addEventListener('input',()=>{labels();render()});e.addEventListener('change',()=>{if((e.type==='select-one'||e.type==='checkbox')&&c[0]!=='ramp')xf();if(c[0]==='ramp'){const from=e.dataset.previousLabel||e.selectedOptions[0].textContent;const to=e.selectedOptions[0].textContent;optionTransition(e,from,to);e.dataset.previousLabel=to}labels();push();render()})});$('ramp').dataset.previousLabel=$('ramp').selectedOptions[0].textContent;
 $('pick').onclick=()=>$('file').click();$('file').onchange=e=>load(e.target.files[0]);
 const dz=$('drop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('drag')};dz.ondragleave=()=>dz.classList.remove('drag');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('drag');load(e.dataTransfer.files[0])};
 stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
