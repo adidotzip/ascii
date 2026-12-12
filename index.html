@@ -78,6 +78,7 @@ details[open] summary .chev{transform:rotate(180deg)}
 #stage{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden}
 #wrap{position:relative;flex:none;transition:transform .3s cubic-bezier(.2,.8,.2,1);transform-origin:center;box-shadow:0 18px 60px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.07);border-radius:4px;overflow:hidden;touch-action:none}
 #wrap canvas{display:block}
+#wrap #styleGhost{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;clip-path:inset(0);will-change:clip-path,opacity}
 .pill{position:absolute;display:flex;align-items:center;gap:4px;padding:5px;background:color-mix(in srgb,var(--m3c-surface-container-high) 92%,transparent);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;z-index:5}
 .pill button{border:0;background:transparent;height:32px}
 .pill{border-radius:99px;padding:6px}
@@ -162,7 +163,7 @@ details[open]::details-content{block-size:auto}
   <button class="sq" id="clearPaint" data-i="trash" title="Clear painted region"></button>
   <span class="tool-size hide" id="toolSize"><small>Size</small><input id="brushSizer" type="range" min="3" max="80" step="1" value="22" aria-label="Brush and eraser size"><b id="brushSizerV">22%</b></span>
  </div>
- <div id="stage"><div id="wrap"><canvas id="out" width="960" height="540"></canvas></div></div>
+ <div id="stage"><div id="wrap"><canvas id="out" width="960" height="540"></canvas><canvas id="styleGhost" aria-hidden="true"></canvas></div></div>
  <input id="cmp" class="hide" type="range" min="0" max="100" value="50">
  <div class="pill hide" id="tl"><button class="sq" id="play" data-i="pause"></button><small id="ct">00:00</small><input type="range" id="seek" min="0" max="1000" value="0"><small id="dur">00:00</small></div>
  <div class="pill" id="zoom">
@@ -260,7 +261,8 @@ addEventListener('input',e=>{if(e.target.type==='range')vshow(e.target,vbDown)})
 const vend=()=>{if(vbDown){vbDown=false;clearTimeout(vbT);vbT=setTimeout(()=>vb.classList.remove('show'),250)}};addEventListener('pointerup',vend);addEventListener('pointercancel',vend);
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('button');if(!b||b.disabled)return;const r=b.getBoundingClientRect(),d=Math.max(r.width,r.height)*2.2,s=document.createElement('span');s.className='rp';s.style.cssText=`width:${d}px;height:${d}px;left:${e.clientX-r.left-d/2}px;top:${e.clientY-r.top-d/2}px`;b.prepend(s);s.onanimationend=()=>s.remove()});
 const labels=()=>{document.querySelectorAll('input[type=range]').forEach(fill);ALL.forEach(c=>{if(c[2]==='rng'){const v=$(c[0]).value;$(c[0]+'V').textContent=(c[5]<1?(+v).toFixed(2):v)+(c[7]||'')}});$('customRampR').classList.toggle('hide',$('ramp').value!=='custom')};
-function set(o,skip){xf();ALL.forEach(c=>{const e=$(c[0]),v=o[c[0]];if(v===undefined)return;e.type==='checkbox'?e.checked=!!v:e.value=v});labels();if(!skip)push();render()}
+const styleGhost=$('styleGhost');let styleFxFrame=0;function styleTransition(){if(!out.width||!out.height||matchMedia('(prefers-reduced-motion:reduce)').matches)return;styleGhost.width=out.width;styleGhost.height=out.height;styleGhost.getContext('2d').drawImage(out,0,0);styleGhost.style.opacity=1;styleGhost.style.clipPath='inset(0)';cancelAnimationFrame(styleFxFrame);const start=performance.now(),duration=680;const step=now=>{const p=Math.min(1,(now-start)/duration),e=1-Math.pow(1-p,3);styleGhost.style.clipPath='inset(0 0 0 '+(e*100)+'%)';if(p<1)styleFxFrame=requestAnimationFrame(step);else{styleGhost.style.opacity=0;styleGhost.style.clipPath='inset(0)'}};styleFxFrame=requestAnimationFrame(step)}
+function set(o,skip){const animate=out.width>0&&out.height>0; if(animate){styleGhost.width=out.width;styleGhost.height=out.height;styleGhost.getContext('2d').drawImage(out,0,0);styleGhost.style.opacity=1;styleGhost.style.clipPath='inset(0)'}ALL.forEach(c=>{const e=$(c[0]),v=o[c[0]];if(v===undefined)return;e.type==='checkbox'?e.checked=!!v:e.value=v});labels();if(!skip)push();render();if(animate){if(matchMedia('(prefers-reduced-motion:reduce)').matches){styleGhost.style.opacity=0}else{cancelAnimationFrame(styleFxFrame);const start=performance.now(),duration=680;const step=now=>{const p=Math.min(1,(now-start)/duration),e=1-Math.pow(1-p,3);styleGhost.style.clipPath='inset(0 0 0 '+(e*100)+'%)';if(p<1)styleFxFrame=requestAnimationFrame(step);else{styleGhost.style.opacity=0;styleGhost.style.clipPath='inset(0)'}};styleFxFrame=requestAnimationFrame(step)}}}
 function push(){const s=JSON.stringify(get());if(S.hist[S.hi]===s)return;S.hist=S.hist.slice(0,S.hi+1);S.hist.push(s);if(S.hist.length>60)S.hist.shift();S.hi=S.hist.length-1;hb()}
 const hb=()=>{$('undo').disabled=S.hi<=0;$('redo').disabled=S.hi>=S.hist.length-1};
 const jump=d=>{const n=S.hi+d;if(n<0||n>=S.hist.length)return;S.hi=n;set(JSON.parse(S.hist[n]),1);hb()};
