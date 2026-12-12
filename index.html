@@ -103,10 +103,8 @@ details[open]::details-content{block-size:auto}
 #tl.hide{display:flex!important;opacity:0;transform:translateY(12px);pointer-events:none}
 #cmp.hide{display:block!important;opacity:0;transform:translate(-50%,12px);pointer-events:none}
 #ghost{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0}
-#glyphFx{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;gap:clamp(2px,.7vw,9px);padding:24px;overflow:hidden;pointer-events:none;opacity:0;color:var(--acc);font:700 clamp(18px,3vw,38px)/1 ui-monospace,monospace;text-shadow:0 0 18px color-mix(in srgb,var(--acc) 55%,transparent)}
-#glyphFx.show{opacity:1}
-#glyphFx span{display:inline-block;animation:glyph-hop .68s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*24ms);will-change:transform,opacity}
-@keyframes glyph-hop{0%{opacity:0;transform:translate3d(0,32px,0) rotate(-24deg) scale(.35)}38%{opacity:1;transform:translate3d(0,-22px,0) rotate(10deg) scale(1.18)}68%{transform:translate3d(0,7px,0) rotate(-5deg) scale(.94)}100%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1)}}
+#ramp.option-bounce{animation:ramp-option-bounce .58s cubic-bezier(.2,.8,.2,1)}
+@keyframes ramp-option-bounce{0%{transform:translateY(0) scale(1)}28%{transform:translateY(-5px) scale(1.015)}58%{transform:translateY(2px) scale(.995)}100%{transform:translateY(0) scale(1)}}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}}
 .top{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
 .side,.ctr{animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
@@ -163,7 +161,7 @@ details[open]::details-content{block-size:auto}
   <button class="sq" id="compare" data-i="split" title="Before / after"></button>
   <button class="sq" id="clearPaint" data-i="trash" title="Clear painted region"></button>
  </div>
- <div id="stage"><div id="wrap"><canvas id="out" width="960" height="540"></canvas><canvas id="ghost"></canvas></div><div id="glyphFx" aria-hidden="true"></div></div>
+ <div id="stage"><div id="wrap"><canvas id="out" width="960" height="540"></canvas><canvas id="ghost"></canvas></div></div>
  <input id="cmp" class="hide" type="range" min="0" max="100" value="50">
  <div class="pill hide" id="tl"><button class="sq" id="play" data-i="pause"></button><small id="ct">00:00</small><input type="range" id="seek" min="0" max="1000" value="0"><small id="dur">00:00</small></div>
  <div class="pill" id="zoom">
@@ -266,7 +264,7 @@ function push(){const s=JSON.stringify(get());if(S.hist[S.hi]===s)return;S.hist=
 const hb=()=>{$('undo').disabled=S.hi<=0;$('redo').disabled=S.hi>=S.hist.length-1};
 const jump=d=>{const n=S.hi+d;if(n<0||n>=S.hist.length)return;S.hi=n;set(JSON.parse(S.hist[n]),1);hb()};
 const gh=$('ghost');function xf(){if(!out.width||matchMedia('(prefers-reduced-motion:reduce)').matches)return;gh.width=out.width;gh.height=out.height;gh.getContext('2d').drawImage(out,0,0);gh.style.transition='none';gh.style.opacity=1;requestAnimationFrame(()=>requestAnimationFrame(()=>{gh.style.transition='opacity .4s ease';gh.style.opacity=0}))}
-let glyphFxTimer=0;function glyphTransition(from,to){const fx=$('glyphFx');if(!fx||matchMedia('(prefers-reduced-motion:reduce)').matches)return;clearTimeout(glyphFxTimer);const sample=r=>Array.from(r||'').filter(c=>c.trim()).slice(0,18);const a=sample(from),b=sample(to);if(!a.length||!b.length)return;const draw=chars=>{fx.replaceChildren();chars.forEach((ch,i)=>{const s=document.createElement('span');s.textContent=ch;s.style.setProperty('--i',i);fx.appendChild(s)});fx.classList.add('show')};draw(a);glyphFxTimer=setTimeout(()=>{draw(b);glyphFxTimer=setTimeout(()=>fx.classList.remove('show'),520)},390)}
+let optionFxTimer=0;function optionTransition(select,from,to){if(!select||matchMedia('(prefers-reduced-motion:reduce)').matches)return;clearInterval(optionFxTimer);const option=select.selectedOptions[0];if(!option)return;const glyphs='*#&%@()!?/\\\\+=<>[]{}';let frame=0;option.textContent=from;select.classList.remove('option-bounce');void select.offsetWidth;select.classList.add('option-bounce');optionFxTimer=setInterval(()=>{frame++;const n=Math.max(from.length,to.length);option.textContent=Array.from({length:n},(_,i)=>i<Math.min(2,frame/3)?(to[i]||glyphs[Math.random()*glyphs.length|0]):glyphs[Math.random()*glyphs.length|0]).join('');if(frame>=12){clearInterval(optionFxTimer);option.textContent=to;setTimeout(()=>select.classList.remove('option-bounce'),620)}},35)}
  function toast(m){const t=$('toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toast.k);toast.k=setTimeout(()=>t.classList.add('hide'),2000)}
 const fmt=t=>isFinite(t)?String(t/60|0).padStart(2,'0')+':'+String(t%60|0).padStart(2,'0'):'00:00';
 // view
@@ -381,7 +379,7 @@ $('psave').onclick=()=>{const n=$('pname').value.trim();if(!n)return toast('Give
 $('pload').onclick=()=>{const a=store()[$('psel').value];a?set(a):toast('Choose a saved look')};
 $('pdel').onclick=()=>{const a=store(),n=$('psel').value;if(a[n]){delete a[n];wr(a);lists();toast('Deleted')}};
 // wiring
-ALL.forEach(c=>{const e=$(c[0]);e.addEventListener('input',()=>{labels();render()});e.addEventListener('change',()=>{if(e.type==='select-one'||e.type==='checkbox')xf();if(c[0]==='ramp'){const before=RAMPS[e.dataset.previousRamp||'standard']||RAMPS.standard;glyphTransition(before,e.value==='custom'?get().customRamp:RAMPS[e.value]);e.dataset.previousRamp=e.value}labels();push();render()})});$('ramp').dataset.previousRamp=$('ramp').value;
+ALL.forEach(c=>{const e=$(c[0]);e.addEventListener('input',()=>{labels();render()});e.addEventListener('change',()=>{if(e.type==='select-one'||e.type==='checkbox')xf();if(c[0]==='ramp'){const from=e.dataset.previousLabel||e.selectedOptions[0].textContent;const to=e.selectedOptions[0].textContent;optionTransition(e,from,to);e.dataset.previousLabel=to}labels();push();render()})});$('ramp').dataset.previousLabel=$('ramp').selectedOptions[0].textContent;
 $('pick').onclick=()=>$('file').click();$('file').onchange=e=>load(e.target.files[0]);
 const dz=$('drop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('drag')};dz.ondragleave=()=>dz.classList.remove('drag');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('drag');load(e.dataTransfer.files[0])};
 stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
