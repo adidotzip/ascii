@@ -297,37 +297,38 @@ const ANSI=[[0,0,0],[170,0,0],[0,170,0],[170,85,0],[0,0,170],[170,0,170],[0,170,
 const rvf=(x,y,c)=>{const e=1-Math.pow(1-S.rv,3),h=Math.abs((Math.sin(x*12.9898+y*78.233)*43758.5453)%1),p=h*.45+x/c*.55;return smooth(p,p+.2,e*1.2)};
 let rvId=0;function intro(){if(matchMedia('(prefers-reduced-motion:reduce)').matches){S.rv=1;return render()}const t0=performance.now(),my=++rvId;S.rv=0;wrap.classList.remove('pop');void wrap.offsetWidth;wrap.classList.add('pop');(function f(){if(my!==rvId)return;S.rv=Math.min(1,(performance.now()-t0)/1300);render();if(S.rv<1)requestAnimationFrame(f)})()}
 const RK={};function rank(r,f){const key=f+r;if(RK[key])return RK[key];const c=document.createElement('canvas');c.width=c.height=24;const x=c.getContext('2d',{willReadFrequently:true});x.font=`600 18px ${f}`;x.textAlign='center';x.textBaseline='middle';const L=[...new Set(r)].map(ch=>{x.clearRect(0,0,24,24);x.fillStyle='#fff';x.fillText(ch,12,13);const d=x.getImageData(0,0,24,24).data;let t=0;for(let i=3;i<d.length;i+=4)t+=d[i];return[ch,t]}).sort((a,b)=>a[1]-b[1]);return RK[key]=L.map(l=>l[0]).join('')}
+let grayBuffer=new Float32Array(0),alphaBuffer=new Float32Array(0),edgeBuffer=new Float32Array(0),charBuffer=[],colorBuffer=[];
 function render(k=1){try{
  if(!src.width)return;const t0=performance.now(),s=get();
  if(S.kind==='video'&&vid.readyState>1)sx.drawImage(vid,0,0,src.width,src.height);else if(S.kind==='cam'&&cam.readyState>1)sx.drawImage(cam,0,0,src.width,src.height);else if(S.kind==='demo-video')art(S.t);
  const W=src.width,H=src.height,cell=(s.hd||s.leg)?Math.max(3,s.cell*.5):s.cell,cols=Math.floor(W/cell),rows=Math.floor(H/(cell*1.8)),cw=cell*k,ch=cell*1.8*k,oW=Math.round(cols*cw),oH=Math.round(rows*ch);
- sm.width=cols;sm.height=rows;smx.drawImage(src,0,0,cols,rows);const px=smx.getImageData(0,0,cols,rows).data,n=cols*rows;
+ if(sm.width!==cols)sm.width=cols;if(sm.height!==rows)sm.height=rows;smx.drawImage(src,0,0,cols,rows);const px=smx.getImageData(0,0,cols,rows).data,n=cols*rows;
  const e=2**s.exposure,ig=1/s.gamma,sa=s.saturation/100,tp=s.temp*.5;
  for(let i=0;i<px.length;i+=4){let r=px[i]*e+tp,g=px[i+1]*e,b=px[i+2]*e-tp;
   r=(r-128)*s.contrast+128;g=(g-128)*s.contrast+128;b=(b-128)*s.contrast+128;
   r=255*Math.pow(Math.max(0,Math.min(255,r))/255,ig);g=255*Math.pow(Math.max(0,Math.min(255,g))/255,ig);b=255*Math.pow(Math.max(0,Math.min(255,b))/255,ig);
   const l=.2126*r+.7152*g+.0722*b;px[i]=l+(r-l)*sa;px[i+1]=l+(g-l)*sa;px[i+2]=l+(b-l)*sa}
- const gray=new Float32Array(n);for(let i=0;i<n;i++){const p=i*4;gray[i]=.2126*px[p]+.7152*px[p+1]+.0722*px[p+2]}
+ if(grayBuffer.length!==n)grayBuffer=new Float32Array(n);const gray=grayBuffer;for(let i=0;i<n;i++){const p=i*4;gray[i]=.2126*px[p]+.7152*px[p+1]+.0722*px[p+2]}
  if(s.hd&&s.hdAmount){const a=s.hdAmount/100*1.2,cp=gray.slice();for(let y=1;y<rows-1;y++)for(let x=1;x<cols-1;x++){const i=y*cols+x,b=(cp[i-1]+cp[i+1]+cp[i-cols]+cp[i+cols])/4;gray[i]=Math.max(0,Math.min(255,cp[i]+(cp[i]-b)*a))}}
  if(s.leg){const g=1+s.legStrength/100*3,r=Math.max(2,Math.round(14/cell)),C=cols+1,I=new Float64Array(C*(rows+1));for(let y=0;y<rows;y++){let rs=0;for(let x=0;x<cols;x++){rs+=gray[y*cols+x];I[(y+1)*C+x+1]=I[y*C+x+1]+rs}}
   const cp=gray.slice();for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const x0=Math.max(0,x-r),x1=Math.min(cols,x+r+1),y0=Math.max(0,y-r),y1=Math.min(rows,y+r+1),m=(I[y1*C+x1]-I[y0*C+x1]-I[y1*C+x0]+I[y0*C+x0])/((x1-x0)*(y1-y0));gray[y*cols+x]=Math.min(255,Math.abs(cp[y*cols+x]-m)*g*3)}}
  if(s.dither==='bayer'){const m=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const i=y*cols+x;gray[i]=Math.max(0,Math.min(255,gray[i]+(m[(y%4)*4+x%4]-7.5)*4))}}
  else if(s.dither==='floyd'){for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const i=y*cols+x,o=gray[i],v=Math.round(o/36)*36,er=o-v;gray[i]=v;if(x+1<cols)gray[i+1]+=er*7/16;if(y+1<rows){if(x)gray[i+cols-1]+=er*3/16;gray[i+cols]+=er*5/16;if(x+1<cols)gray[i+cols+1]+=er/16}}}
- let ed=null;if(s.edge>0||s.maskMode==='edges'){ed=new Float32Array(n);for(let y=1;y<rows-1;y++)for(let x=1;x<cols-1;x++){const i=y*cols+x,gx=-gray[i-cols-1]+gray[i-cols+1]-2*gray[i-1]+2*gray[i+1]-gray[i+cols-1]+gray[i+cols+1],gy=-gray[i-cols-1]-2*gray[i-cols]-gray[i-cols+1]+gray[i+cols-1]+2*gray[i+cols]+gray[i+cols+1];ed[i]=Math.min(255,Math.hypot(gx,gy))}}
+ let ed=null;if(s.edge>0||s.maskMode==='edges'){if(edgeBuffer.length!==n)edgeBuffer=new Float32Array(n);ed=edgeBuffer;ed.fill(0);for(let y=1;y<rows-1;y++)for(let x=1;x<cols-1;x++){const i=y*cols+x,gx=-gray[i-cols-1]+gray[i-cols+1]-2*gray[i-1]+2*gray[i+1]-gray[i+cols-1]+gray[i+cols+1],gy=-gray[i-cols-1]-2*gray[i-cols]-gray[i-cols+1]+gray[i+cols-1]+2*gray[i+cols]+gray[i+cols+1];ed[i]=Math.min(255,Math.hypot(gx,gy))}}
  // region alpha per cell
- const al=new Float32Array(n).fill(1),fe=s.feather/100,th=s.threshold/100*255,so=Math.max(6,fe*120);
+ if(alphaBuffer.length!==n)alphaBuffer=new Float32Array(n);const al=alphaBuffer;al.fill(1);const fe=s.feather/100,th=s.threshold/100*255,so=Math.max(6,fe*120);
  if(s.maskMode==='brush'){pm.width=cols;pm.height=rows;pmx.clearRect(0,0,cols,rows);pmx.drawImage(paint,0,0,cols,rows);const d=pmx.getImageData(0,0,cols,rows).data;for(let i=0;i<n;i++)al[i]=d[i*4+3]/255}
  else if(s.maskMode==='spotlight'){const PW=cols*cell,PH=rows*cell*1.8,R=s.brushSize/100*Math.min(PW,PH)*.85,inner=R*(1-fe*.95);for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const d=Math.hypot(((x+.5)/cols-S.spot.x)*PW,((y+.5)/rows-S.spot.y)*PH);al[y*cols+x]=1-smooth(inner,R,d)}}
  else if(s.maskMode!=='full'){for(let i=0;i<n;i++){const m=s.maskMode==='bright'?gray[i]:s.maskMode==='dark'?255-gray[i]:Math.min(255,ed[i]*1.4);al[i]=Math.max(0,Math.min(1,(m-(th-so/2))/so))}}
  if(s.invertMask)for(let i=0;i<n;i++)al[i]=1-al[i];
  // base
- out.width=oW;out.height=oH;
+ if(out.width!==oW)out.width=oW;if(out.height!==oH)out.height=oH;
  let ramp=(s.ramp==='custom'?s.customRamp:RAMPS[s.ramp])||RAMPS.standard;if(s.hd||s.leg||s.ramp==='devanagari'||s.ramp==='indic')ramp=rank(ramp,s.font);const full=s.maskMode==='full'&&!s.invertMask&&S.rv>=1;
  ctx.filter=`brightness(${e}) contrast(${s.contrast}) saturate(${sa})`;ctx.drawImage(src,0,0,oW,oH);ctx.filter='none';
  const bg=hex(s.bg),fg=hex(s.fg),ta=hex(s.toneA),tb=hex(s.toneB);
  if(full){ctx.fillStyle=s.bg;ctx.fillRect(0,0,oW,oH)}
  ctx.font=`600 ${Math.max(4,Math.round(ch*.84))}px ${s.font}`;ctx.textAlign='center';ctx.textBaseline='middle';
- const chars=new Array(n),cols_=new Array(n);
+ if(charBuffer.length!==n)charBuffer=new Array(n);if(colorBuffer.length!==n)colorBuffer=new Array(n);const chars=charBuffer,cols_=colorBuffer;
  for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const i=y*cols+x,a=al[i]*(S.rv<1?rvf(x,y,cols):1);let v=gray[i];if(ed&&s.edge)v=Math.min(255,v+ed[i]*s.edge/100);if(s.invert)v=255-v;v=Math.max(0,Math.min(255,v));
   const c=ramp[Math.round(v/255*(ramp.length-1))]||' ';chars[i]=c;const p=i*4,t=v/255;let col;
   switch(s.colorMode){case'source':col=[px[p],px[p+1],px[p+2]];break;case'duo':col=lerp(ta,tb,t);break;case'amber':col=lerp([18,10,2],[255,176,64],t);break;case'green':col=lerp([3,14,6],[110,255,120],t);break;case'ansi':col=ANSI[Math.round(t*15)];break;default:col=lerp(bg,fg,t)}
@@ -337,7 +338,7 @@ function render(k=1){try{
  ctx.globalAlpha=1;ctx.shadowBlur=0;
  if(s.sourceBlend){ctx.globalAlpha=s.sourceBlend/100;ctx.drawImage(src,0,0,oW,oH);ctx.globalAlpha=1}
  // blur
- if(s.blurMode!=='off'&&s.blurRadius>.1){tmp.width=bl.width=oW;tmp.height=bl.height=oH;tx.filter=`blur(${s.blurRadius*k}px)`;tx.drawImage(out,0,0);tx.filter='none';
+ if(s.blurMode!=='off'&&s.blurRadius>.1){if(tmp.width!==oW)tmp.width=oW;if(tmp.height!==oH)tmp.height=oH;if(bl.width!==oW)bl.width=oW;if(bl.height!==oH)bl.height=oH;tx.filter=`blur(${s.blurRadius*k}px)`;tx.drawImage(out,0,0);tx.filter='none';
   if(s.blurMode!=='gaussian'){const b=Math.max(.05,s.blurBand/100);let g;if(s.blurMode==='tilt'){g=tx.createLinearGradient(0,0,0,oH);const h=Math.min(.45,b*.45);g.addColorStop(0,'#fff');g.addColorStop(.5-h,'rgba(255,255,255,0)');g.addColorStop(.5+h,'rgba(255,255,255,0)');g.addColorStop(1,'#fff')}
    else{const cx=S.spot.x*oW,cy=S.spot.y*oH,M=Math.hypot(oW,oH)*.5;g=tx.createRadialGradient(cx,cy,M*b*.25,cx,cy,M*.95);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(1,'#fff')}
    tx.globalCompositeOperation='destination-in';tx.fillStyle=g;tx.fillRect(0,0,oW,oH);tx.globalCompositeOperation='source-over'}
