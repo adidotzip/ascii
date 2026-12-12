@@ -62,6 +62,11 @@ details[open] summary .chev{transform:rotate(180deg)}
 .fld{margin:4px 0 10px}
 .fld>label{display:flex;justify-content:space-between;color:var(--mute);font-size:12px;margin-bottom:5px}
 .fld>label b{font-weight:500;color:var(--text);font-variant-numeric:tabular-nums}
+.ramp-text-wrap{position:relative;display:block;width:100%}
+.ramp-text-wrap.scrambling #ramp{color:transparent}
+.ramp-text-overlay{position:absolute;inset:0;display:flex;align-items:center;padding:0 34px 0 12px;overflow:hidden;pointer-events:none;color:var(--text);font:inherit;white-space:pre}
+.ramp-text-overlay span{display:inline-block;animation:ramp-glyph-in .18s cubic-bezier(.2,.8,.2,1) both}
+@keyframes ramp-glyph-in{from{opacity:.15;filter:blur(2px);transform:translateY(3px)}to{opacity:1;filter:blur(0);transform:translateY(0)}}
 .tg{display:flex;align-items:center;justify-content:space-between;margin:2px 0 10px;color:var(--text)}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
 .cols label{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--mute);font-size:12px}
@@ -262,7 +267,7 @@ function push(){const s=JSON.stringify(get());if(S.hist[S.hi]===s)return;S.hist=
 const hb=()=>{$('undo').disabled=S.hi<=0;$('redo').disabled=S.hi>=S.hist.length-1};
 const jump=d=>{const n=S.hi+d;if(n<0||n>=S.hist.length)return;S.hi=n;set(JSON.parse(S.hist[n]),1);hb()};
 const gh=$('ghost');function xf(){if(!out.width||matchMedia('(prefers-reduced-motion:reduce)').matches)return;gh.width=out.width;gh.height=out.height;gh.getContext('2d').drawImage(out,0,0);gh.style.transition='none';gh.style.opacity=1;requestAnimationFrame(()=>requestAnimationFrame(()=>{gh.style.transition='opacity .4s ease';gh.style.opacity=0}))}
-let optionFxTimer=0;function optionTransition(select,from,to){if(!select||matchMedia('(prefers-reduced-motion:reduce)').matches)return;clearInterval(optionFxTimer);const option=select.selectedOptions[0];if(!option)return;const glyphs='*#&%@()!?/\\\\+=<>[]{}';let frame=0;option.textContent=from;optionFxTimer=setInterval(()=>{frame++;const n=Math.max(from.length,to.length);option.textContent=Array.from({length:n},(_,i)=>i<Math.min(2,frame/3)?(to[i]||glyphs[Math.random()*glyphs.length|0]):glyphs[Math.random()*glyphs.length|0]).join('');if(frame>=12){clearInterval(optionFxTimer);option.textContent=to}},35)}
+let optionFxTimer=0;function optionTransition(select,from,to){if(!select||matchMedia('(prefers-reduced-motion:reduce)').matches)return;clearInterval(optionFxTimer);const wrap=select.parentElement,overlay=wrap.querySelector('.ramp-text-overlay');if(!overlay)return;const glyphs='*#&%@()!?/\\\\+=<>[]{}';const chars=Array.from(to);const count=Math.max(chars.length,Array.from(from).length);let frame=0;wrap.classList.add('scrambling');overlay.replaceChildren();const paint=()=>{overlay.replaceChildren();for(let i=0;i<count;i++){const span=document.createElement('span');const resolved=i<Math.max(0,frame-2);span.textContent=resolved?(chars[i]||' '):glyphs[Math.random()*glyphs.length|0];overlay.appendChild(span)}};paint();optionFxTimer=setInterval(()=>{frame++;paint();if(frame>=count+3){clearInterval(optionFxTimer);overlay.replaceChildren();wrap.classList.remove('scrambling')}},55)}
  function toast(m){const t=$('toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toast.k);toast.k=setTimeout(()=>t.classList.add('hide'),2000)}
 const fmt=t=>isFinite(t)?String(t/60|0).padStart(2,'0')+':'+String(t%60|0).padStart(2,'0'):'00:00';
 // view
@@ -377,7 +382,8 @@ $('psave').onclick=()=>{const n=$('pname').value.trim();if(!n)return toast('Give
 $('pload').onclick=()=>{const a=store()[$('psel').value];a?set(a):toast('Choose a saved look')};
 $('pdel').onclick=()=>{const a=store(),n=$('psel').value;if(a[n]){delete a[n];wr(a);lists();toast('Deleted')}};
 // wiring
-ALL.forEach(c=>{const e=$(c[0]);e.addEventListener('input',()=>{labels();render()});e.addEventListener('change',()=>{if((e.type==='select-one'||e.type==='checkbox')&&c[0]!=='ramp')xf();if(c[0]==='ramp'){const from=e.dataset.previousLabel||e.selectedOptions[0].textContent;const to=e.selectedOptions[0].textContent;optionTransition(e,from,to);e.dataset.previousLabel=to}labels();push();render()})});$('ramp').dataset.previousLabel=$('ramp').selectedOptions[0].textContent;
+const rampSelect=$('ramp'),rampWrap=document.createElement('span'),rampOverlay=document.createElement('span');rampWrap.className='ramp-text-wrap';rampOverlay.className='ramp-text-overlay';rampOverlay.setAttribute('aria-hidden','true');rampSelect.parentNode.insertBefore(rampWrap,rampSelect);rampWrap.append(rampSelect,rampOverlay);
+ALL.forEach(c=>{const e=$(c[0]);e.addEventListener('input',()=>{labels();render()});e.addEventListener('change',()=>{if((e.type==='select-one'||e.type==='checkbox')&&c[0]!=='ramp')xf();if(c[0]==='ramp')optionTransition(e,e.dataset.previousLabel||e.selectedOptions[0].textContent,e.selectedOptions[0].textContent);if(c[0]==='ramp')e.dataset.previousLabel=e.selectedOptions[0].textContent;labels();push();render()})});$('ramp').dataset.previousLabel=$('ramp').selectedOptions[0].textContent;
 $('pick').onclick=()=>$('file').click();$('file').onchange=e=>load(e.target.files[0]);
 const dz=$('drop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('drag')};dz.ondragleave=()=>dz.classList.remove('drag');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('drag');load(e.dataTransfer.files[0])};
 stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();load(e.dataTransfer.files[0])};
